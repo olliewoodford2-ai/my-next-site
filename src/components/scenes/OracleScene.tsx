@@ -5,21 +5,19 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { gsap } from 'gsap'
-import { useSceneContext, useSceneProgress } from '@/components/three/ThreeCanvas'
+import { useSceneContext } from '@/components/three/SceneContext'
 import { useCustomCursor } from '@/hooks/useCustomCursor'
-import { useSoundManager } from '@/hooks/useSoundManager'
+import { useScrollStore } from '@/store'
 
 export function OracleScene() {
   const { isActive } = useSceneContext()
-  const { progress } = useSceneProgress()
   const { targetX, targetY, addMagneticElement } = useCustomCursor()
-  const sound = useSoundManager()
 
   const sculptureRef = useRef<THREE.Mesh>(null)
   const particlesRef = useRef<THREE.Points>(null)
   const ringsRef = useRef<THREE.Group>(null)
-  const cameraRef = useRef<THREE.Camera>()
-  const animationRef = useRef<gsap.core.Timeline>()
+  const cameraRef = useRef<THREE.Camera | undefined>(undefined)
+  const animationRef = useRef<gsap.core.Timeline | undefined>(undefined)
   const hasAnimatedRef = useRef(false)
   const mouseInfluenceRef = useRef({ x: 0, y: 0 })
 
@@ -176,9 +174,8 @@ export function OracleScene() {
           '-=1'
         )
 
-      sound.playSequence([73.42, 98.00, 123.47, 146.83], 1500, 'sine', 0.08)
     }
-  }, [isActive, sound, particleMaterial])
+  }, [isActive, particleMaterial])
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -193,6 +190,7 @@ export function OracleScene() {
   useFrame((state, delta) => {
     if (!isActive) return
 
+    const progress = useScrollStore.getState().progress
     const time = state.clock.getElapsedTime()
 
     if (sculptureRef.current) {

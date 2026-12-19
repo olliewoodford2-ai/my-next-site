@@ -84,7 +84,7 @@ interface SoundStore extends SoundState {
 }
 
 const initialSoundState: SoundState = {
-  isMuted: false,
+  isMuted: true,
   masterVolume: 0.5,
   ambientVolume: 0.3,
   effectsVolume: 0.5,

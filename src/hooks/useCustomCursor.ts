@@ -24,7 +24,7 @@ export function useCustomCursor() {
     blendMode,
   } = useCursorStore()
 
-  const rafRef = useRef<number>()
+  const rafRef = useRef<number | undefined>(undefined)
   const positionRef = useRef({ x, y })
   const targetRef = useRef({ x: targetX, y: targetY })
   const magneticElementsRef = useRef<Map<HTMLElement, {

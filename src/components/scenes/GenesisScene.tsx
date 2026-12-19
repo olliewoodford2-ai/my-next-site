@@ -5,21 +5,19 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { gsap } from 'gsap'
-import { useSceneContext, useSceneProgress } from '@/components/three/ThreeCanvas'
+import { useSceneContext } from '@/components/three/SceneContext'
 import { useCustomCursor } from '@/hooks/useCustomCursor'
-import { useSoundManager } from '@/hooks/useSoundManager'
+import { useScrollStore } from '@/store'
 
 export function GenesisScene() {
   const { isActive } = useSceneContext()
-  const { progress } = useSceneProgress()
   const { targetX, targetY } = useCustomCursor()
-  const sound = useSoundManager()
 
   const architectureRef = useRef<THREE.Group>(null)
   const liquidRef = useRef<THREE.Mesh>(null)
   const particlesRef = useRef<THREE.Points>(null)
-  const cameraRef = useRef<THREE.Camera>()
-  const animationRef = useRef<gsap.core.Timeline>()
+  const cameraRef = useRef<THREE.Camera | undefined>(undefined)
+  const animationRef = useRef<gsap.core.Timeline | undefined>(undefined)
   const hasAnimatedRef = useRef(false)
 
   const architectureGeometry = useMemo(() => {
@@ -195,13 +193,13 @@ export function GenesisScene() {
           '-=1'
         )
 
-      sound.playSequence([130.81, 174.61, 196.00, 261.63], 1000, 'triangle', 0.1)
     }
-  }, [isActive, sound, particleMaterial])
+  }, [isActive, particleMaterial])
 
   useFrame((state, delta) => {
     if (!isActive) return
 
+    const progress = useScrollStore.getState().progress
     const time = state.clock.getElapsedTime()
 
     if (architectureRef.current) {

@@ -17,21 +17,19 @@ function notifySubscribers() {
 
 export function useLenis() {
   const lenisRef = useRef<Lenis | null>(null)
-  const rafRef = useRef<number>()
+  const rafRef = useRef<number | undefined>(undefined)
   const lastScrollRef = useRef(0)
   const isScrollingRef = useRef(false)
-  const scrollTimeoutRef = useRef<NodeJS.Timeout>()
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
 
-  const {
-    setProgress,
-    setCurrentScene,
-    setSceneProgress,
-    setVelocity,
-    setDirection,
-    setIsScrolling,
-  } = useScrollStore()
-
-  const { setReducedMotion } = useUIStore()
+  const setProgress = useScrollStore((state) => state.setProgress)
+  const setCurrentScene = useScrollStore((state) => state.setCurrentScene)
+  const setSceneProgress = useScrollStore((state) => state.setSceneProgress)
+  const setVelocity = useScrollStore((state) => state.setVelocity)
+  const setDirection = useScrollStore((state) => state.setDirection)
+  const setIsScrolling = useScrollStore((state) => state.setIsScrolling)
+  const setReducedMotion = useUIStore((state) => state.setReducedMotion)
+  const reducedMotion = useUIStore((state) => state.reducedMotion)
 
   // Initialize reduced motion from media query
   useEffect(() => {
@@ -104,7 +102,7 @@ export function useLenis() {
         duration: 1.8,
         easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
         orientation: 'vertical',
-        smoothWheel: true,
+        smoothWheel: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         syncTouch: false,
         touchInertiaExponent: 2,
         infinite: false,
@@ -179,10 +177,10 @@ export function useLenis() {
         const destination = typeof target === 'number' && target >= 0 && target <= 1
           ? target * lenisInstance.limit
           : target
-        lenisInstance.scrollTo(destination, options)
+        lenisInstance.scrollTo(destination, reducedMotion ? { ...options, duration: 0 } : options)
       }
     },
-    []
+    [reducedMotion]
   )
 
   const stop = useCallback(() => {

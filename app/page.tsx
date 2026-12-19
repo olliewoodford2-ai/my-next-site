@@ -4,13 +4,6 @@ import dynamic from 'next/dynamic'
 import { Suspense, useEffect, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { CustomCursor } from '@/components/cursor/CustomCursor'
-import { AfterimageScene } from '@/components/scenes/AfterimageScene'
-import { FinaleScene } from '@/components/scenes/FinaleScene'
-import { GenesisScene } from '@/components/scenes/GenesisScene'
-import { HeroScene } from '@/components/scenes/HeroScene'
-import { OpeningScene } from '@/components/scenes/OpeningScene'
-import { OracleScene } from '@/components/scenes/OracleScene'
-import { SceneProvider } from '@/components/three/ThreeCanvas'
 import { SCENES } from '@/types'
 import { useLenis } from '@/hooks/useLenis'
 import { useSoundManager } from '@/hooks/useSoundManager'
@@ -19,6 +12,10 @@ import { useScrollStore, useUIStore } from '@/store'
 const DynamicCanvas = dynamic(
   () => import('@/components/three/ThreeCanvas').then((mod) => mod.ThreeCanvas),
   { ssr: false, loading: () => <div className="canvas-fallback" aria-hidden="true" /> },
+)
+const DynamicSceneRenderer = dynamic(
+  () => import('@/components/three/SceneRenderer').then((mod) => mod.SceneRenderer),
+  { ssr: false },
 )
 
 const navItems = [
@@ -53,32 +50,16 @@ function SceneContainer() {
   return (
     <DynamicCanvas
       sceneConfig={{ fov: 50, near: 0.1, far: 1000, backgroundColor: 0x0a0a0a, enablePostProcessing: true }}
-      className="fixed inset-0 z-0"
+      className="fixed inset-0 z-0 pointer-events-none"
     >
-      <Suspense fallback={null}>
-        <ActiveScene />
-      </Suspense>
+      <Suspense fallback={null}><DynamicSceneRenderer /></Suspense>
     </DynamicCanvas>
-  )
-}
-
-function ActiveScene() {
-  const { currentScene } = useScrollStore()
-  return (
-    <SceneProvider sceneId={currentScene}>
-      {currentScene === 'opening' && <OpeningScene />}
-      {currentScene === 'hero' && <HeroScene />}
-      {currentScene === 'genesis' && <GenesisScene />}
-      {currentScene === 'oracle' && <OracleScene />}
-      {currentScene === 'afterimage' && <AfterimageScene />}
-      {currentScene === 'finale' && <FinaleScene />}
-    </SceneProvider>
   )
 }
 
 function SceneRail() {
   const { scrollTo } = useLenis()
-  const { currentScene } = useScrollStore()
+  const currentScene = useScrollStore((state) => state.currentScene)
 
   return (
     <nav className="scene-rail" aria-label="Experience progress">

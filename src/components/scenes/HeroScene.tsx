@@ -5,22 +5,20 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { gsap } from 'gsap'
-import { useSceneContext, useSceneProgress } from '@/components/three/ThreeCanvas'
+import { useSceneContext } from '@/components/three/SceneContext'
 import { useCustomCursor } from '@/hooks/useCustomCursor'
-import { useSoundManager } from '@/hooks/useSoundManager'
+import { useScrollStore } from '@/store'
 
 export function HeroScene() {
   const { isActive } = useSceneContext()
-  const { progress, globalProgress } = useSceneProgress()
   const { targetX, targetY } = useCustomCursor()
-  const sound = useSoundManager()
 
   const formRef = useRef<THREE.Group>(null)
   const formOrbitRef = useRef<THREE.Group>(null)
   const particlesRef = useRef<THREE.Points>(null)
   const volumeLightRef = useRef<THREE.Mesh>(null)
-  const cameraRef = useRef<THREE.Camera>()
-  const animationRef = useRef<gsap.core.Timeline>()
+  const cameraRef = useRef<THREE.Camera | undefined>(undefined)
+  const animationRef = useRef<gsap.core.Timeline | undefined>(undefined)
   const hasAnimatedRef = useRef(false)
 
   const formGeometry = useMemo(() => new THREE.SphereGeometry(2, 128, 128), [])
@@ -149,15 +147,15 @@ export function HeroScene() {
           '-=1.5'
         )
 
-      sound.playSequence([110.00, 146.83, 164.81, 220.00], 1000, 'sine', 0.08)
     }
-  }, [isActive, sound, particleMaterial])
+  }, [isActive, particleMaterial])
 
   useFrame((state, delta) => {
+    const globalProgress = useScrollStore.getState().progress
     if (!isActive && globalProgress < 0.15) return
 
     const time = state.clock.getElapsedTime()
-    const sceneProgress = progress
+    const sceneProgress = globalProgress
 
     if (formRef.current) {
       const mouseX = (targetX - window.innerWidth / 2) / window.innerWidth

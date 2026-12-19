@@ -5,24 +5,22 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { gsap } from 'gsap'
-import { useSceneContext, useSceneProgress } from '@/components/three/ThreeCanvas'
+import { useSceneContext } from '@/components/three/SceneContext'
 import { useCustomCursor } from '@/hooks/useCustomCursor'
-import { useSoundManager } from '@/hooks/useSoundManager'
+import { useScrollStore } from '@/store'
 
 export function AfterimageScene() {
   const { isActive } = useSceneContext()
-  const { progress } = useSceneProgress()
   const { targetX, targetY } = useCustomCursor()
-  const sound = useSoundManager()
 
   const prismRef = useRef<THREE.Mesh>(null)
   const distortionRef = useRef<THREE.Mesh>(null)
   const particlesRef = useRef<THREE.Points>(null)
   const lightRaysRef = useRef<THREE.Group>(null)
-  const cameraRef = useRef<THREE.Camera>()
-  const animationRef = useRef<gsap.core.Timeline>()
+  const cameraRef = useRef<THREE.Camera | undefined>(undefined)
+  const animationRef = useRef<gsap.core.Timeline | undefined>(undefined)
   const hasAnimatedRef = useRef(false)
-  const renderTargetRef = useRef<THREE.WebGLRenderTarget>()
+  const renderTargetRef = useRef<THREE.WebGLRenderTarget | undefined>(undefined)
 
   const prismGeometry = useMemo(() => new THREE.OctahedronGeometry(4, 4), [])
 
@@ -202,13 +200,13 @@ export function AfterimageScene() {
           '-=1.5'
         )
 
-      sound.playSequence([87.31, 116.54, 138.59, 174.61], 1200, 'sine', 0.08)
     }
-  }, [isActive, sound, particleMaterial])
+  }, [isActive, particleMaterial])
 
   useFrame((state, delta) => {
     if (!isActive) return
 
+    const progress = useScrollStore.getState().progress
     const time = state.clock.getElapsedTime()
 
     if (prismRef.current) {
