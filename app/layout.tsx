@@ -3,8 +3,8 @@ import './globals.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://my-next-site-eta.vercel.app'),
-  title: 'DIVINUM — Independent Creative Studio',
-  description: 'DIVINUM is an independent creative studio for culture-shaping brands, spaces and ideas. Digital experiences, brand worlds and creative technology.',
+  title: 'DIVINUM — Ideas, given a material life',
+  description: 'An independent creative studio shaping identities and digital experiences for culture-led brands, places and ideas.',
   alternates: {
     canonical: '/',
   },
@@ -12,22 +12,22 @@ export const metadata: Metadata = {
     type: 'website',
     siteName: 'DIVINUM',
     url: '/',
-    title: 'DIVINUM — Independent Creative Studio',
-    description: 'An independent creative studio for culture-shaping brands, spaces and ideas.',
+    title: 'DIVINUM — Ideas, given a material life',
+    description: 'An independent creative studio shaping identities and digital experiences for culture-led brands, places and ideas.',
     images: [
       {
         url: '/og.svg',
         width: 1920,
         height: 1080,
-        alt: 'DIVINUM — An immersive digital experience',
+        alt: 'DIVINUM — Ideas, given a material life',
       },
     ],
     locale: 'en_GB',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'DIVINUM — Independent Creative Studio',
-    description: 'An independent creative studio for culture-shaping brands, spaces and ideas.',
+    title: 'DIVINUM — Ideas, given a material life',
+    description: 'An independent creative studio shaping identities and digital experiences for culture-led brands, places and ideas.',
     images: ['/og.svg'],
   },
   robots: {
@@ -35,15 +35,15 @@ export const metadata: Metadata = {
     follow: true,
   },
   other: {
-    'color-scheme': 'dark',
-    'theme-color': '#0A0A0A',
+    'color-scheme': 'light',
+    'theme-color': '#EEEAE0',
   },
 }
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#0A0A0A',
+  themeColor: '#EEEAE0',
   maximumScale: 5,
   userScalable: true,
 }
@@ -54,7 +54,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en-GB" className="dark">
+    <html lang="en-GB">
       <head>
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
@@ -72,7 +72,7 @@ export default function RootLayout({
           }) }}
         />
       </head>
-      <body className="bg-obsidian antialiased">
+      <body>
         {children}
       </body>
     </html>

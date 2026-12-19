@@ -17,6 +17,15 @@ This log records skills and fallback workflows actually applied to the current r
 - **Browser fallback**: inspected the live deployment and six references using the connected browser workflow; inspected local production output with desktop/mobile screenshots and Playwright. The standalone Agent Browser and Watch recording workflow were not used in this session.
 - **Accessibility fallback**: ran axe-core Playwright checks against the main content for WCAG 2 and 2.1 A/AA criteria. The AccessLint plugin itself was unavailable here.
 
+## Immersive experience refinement
+
+- Re-read the direction, reference-study and specialist critique documents before changing the page. The selected Material Index direction and PEAR's full-frame crop changes informed the final chapter system.
+- **Image Generation** (`imagegen`): used the built-in image tool for an original folded-paper installation image, then moved the project-bound image into `public/` and reviewed the composition in desktop and mobile screenshots. It has no embedded text or logo.
+- **GSAP React / ScrollTrigger**: used `useGSAP`, a scoped `gsap.matchMedia()` gate, and a scrubbed pinned timeline for the image reframing, transition dissolve, chapter copy and progress rule. The motion reverses on scroll; mobile and reduced-motion use a normal static stack.
+- **Typography direction**: followed the typography specialist's Flecha display, GT Standard reading copy and GT Mono metadata roles. The opening type reveals in masked lines; project titles and descriptions enter with each image chapter.
+- **Independent visual QA**: the QA specialist reviewed the rendered screenshots and found a test-only pin-spacer width mismatch and competing copy at the dissolve. The viewport is now set before initialization, the work film is explicitly viewport-wide and viewport-high, and the outgoing copy clears before the incoming title reveal. Desktop transition and mobile work captures are retained under `screenshots/visual-qa/`.
+- **Verification**: production Playwright and axe checks passed 8/8 after the final layout changes, including full-frame desktop dimensions, reverse scrolling, reduced motion, keyboard navigation and responsive overflow checks.
+
 ## Unavailable as callable skills in this session
 
 - Anthropic Frontend Design, UI/UX Pro Max, AccessLint, Vercel React Best Practices, Vercel Composition Patterns and Vercel React View Transitions were not in the active skill catalog. Their relevant engineering and accessibility guidance was applied directly where possible.

@@ -1,7 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    unoptimized: true,
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'olliewoodford2-ai.github.io',
+      },
+    ],
   },
   webpack: (config) => {
     config.resolve.alias = {
