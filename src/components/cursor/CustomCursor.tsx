@@ -35,7 +35,7 @@ export function CustomCursor({ className }: CustomCursorProps) {
 
   const cursorRef = useRef<HTMLDivElement>(null)
   const followerRef = useRef<HTMLDivElement>(null)
-  const rafRef = useRef<number>()
+  const rafRef = useRef<number | undefined>(undefined)
   const currentXRef = useRef(0)
   const currentYRef = useRef(0)
   const prevScaleRef = useRef(scale)

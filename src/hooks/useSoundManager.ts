@@ -1,286 +1,261 @@
 'use client'
 
-import { useEffect, useRef, useCallback } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useSoundStore } from '@/store'
 
-export function useSoundManager() {
-  const {
-    isMuted,
-    masterVolume,
-    ambientVolume,
-    effectsVolume,
-    musicVolume,
-    setMute,
-    setMasterVolume,
-    setAmbientVolume,
-    setEffectsVolume,
-    setMusicVolume,
-  } = useSoundStore()
+interface AudioEngine {
+  context: AudioContext
+  master: GainNode
+  ambient: GainNode
+  effects: GainNode
+  music: GainNode
+  oscillators: Set<OscillatorNode>
+}
 
-  const audioContextRef = useRef<AudioContext | null>(null)
-  const ambientGainRef = useRef<GainNode | null>(null)
-  const effectsGainRef = useRef<GainNode | null>(null)
-  const musicGainRef = useRef<GainNode | null>(null)
-  const masterGainRef = useRef<GainNode | null>(null)
-  const oscillatorsRef = useRef<Map<string, OscillatorNode>>(new Map())
-  const initializedRef = useRef(false)
+let engine: AudioEngine | null = null
 
-  const initializeAudio = useCallback(async () => {
-    if (initializedRef.current) return
+function closeAudioEngine() {
+  const activeEngine = engine
+  if (!activeEngine) return
 
+  activeEngine.oscillators.forEach((oscillator) => {
     try {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
-      audioContextRef.current = audioContext
-
-      masterGainRef.current = audioContext.createGain()
-      ambientGainRef.current = audioContext.createGain()
-      effectsGainRef.current = audioContext.createGain()
-      musicGainRef.current = audioContext.createGain()
-
-      masterGainRef.current.gain.value = masterVolume
-      ambientGainRef.current.gain.value = ambientVolume
-      effectsGainRef.current.gain.value = effectsVolume
-      musicGainRef.current.gain.value = musicVolume
-
-      ambientGainRef.current.connect(masterGainRef.current)
-      effectsGainRef.current.connect(masterGainRef.current)
-      musicGainRef.current.connect(masterGainRef.current)
-      masterGainRef.current.connect(audioContext.destination)
-
-      initializedRef.current = true
-
-      // Resume audio context if suspended (required by browsers autoplay policy)
-      if (audioContext.state === 'suspended') {
-        await audioContext.resume()
-      }
-    } catch (error) {
-      console.warn('Audio initialization failed:', error)
+      oscillator.stop()
+    } catch {
+      // Oscillators that have already stopped need no further cleanup.
     }
-  }, [masterVolume, ambientVolume, effectsVolume, musicVolume])
+  })
+  activeEngine.oscillators.clear()
+  void activeEngine.context.close()
+  engine = null
+}
 
-  const playAmbientTone = useCallback(
-    (frequency: number, duration: number, type: OscillatorType = 'sine', gain = 0.1) => {
-      if (!audioContextRef.current || !ambientGainRef.current || isMuted) return
+async function initializeAudioEngine() {
+  if (!engine) {
+    const AudioContextConstructor = window.AudioContext ??
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioContextConstructor) throw new Error('Web Audio is not supported in this browser.')
 
-      const oscillator = audioContextRef.current.createOscillator()
-      const gainNode = audioContextRef.current.createGain()
+    const context = new AudioContextConstructor()
+    const master = context.createGain()
+    const ambient = context.createGain()
+    const effects = context.createGain()
+    const music = context.createGain()
+    const { isMuted, masterVolume, ambientVolume, effectsVolume, musicVolume } = useSoundStore.getState()
 
-      oscillator.type = type
-      oscillator.frequency.value = frequency
-      gainNode.gain.value = gain
+    master.gain.value = isMuted ? 0 : masterVolume
+    ambient.gain.value = ambientVolume
+    effects.gain.value = effectsVolume
+    music.gain.value = musicVolume
+    ambient.connect(master)
+    effects.connect(master)
+    music.connect(master)
+    master.connect(context.destination)
 
-      oscillator.connect(gainNode)
-      gainNode.connect(ambientGainRef.current)
+    engine = { context, master, ambient, effects, music, oscillators: new Set() }
+    window.addEventListener('pagehide', closeAudioEngine, { once: true })
+  }
 
-      oscillator.start()
-      oscillator.stop(audioContextRef.current.currentTime + duration)
+  if (engine.context.state === 'suspended') await engine.context.resume()
+}
 
-      return oscillator
-    },
-    [isMuted]
-  )
+function rampGain(node: GainNode | undefined, value: number) {
+  if (!node || !engine) return
+  const now = engine.context.currentTime
+  node.gain.cancelScheduledValues(now)
+  node.gain.setTargetAtTime(value, now, 0.04)
+}
 
-  const playEffectTone = useCallback(
-    (frequency: number, duration: number, type: OscillatorType = 'sine', gain = 0.2) => {
-      if (!audioContextRef.current || !effectsGainRef.current || isMuted) return
+export function useSoundManager() {
+  const isMuted = useSoundStore((state) => state.isMuted)
+  const masterVolume = useSoundStore((state) => state.masterVolume)
+  const ambientVolume = useSoundStore((state) => state.ambientVolume)
+  const effectsVolume = useSoundStore((state) => state.effectsVolume)
+  const musicVolume = useSoundStore((state) => state.musicVolume)
+  const setMute = useSoundStore((state) => state.setMute)
+  const setMasterVolume = useSoundStore((state) => state.setMasterVolume)
+  const setAmbientVolume = useSoundStore((state) => state.setAmbientVolume)
+  const setEffectsVolume = useSoundStore((state) => state.setEffectsVolume)
+  const setMusicVolume = useSoundStore((state) => state.setMusicVolume)
 
-      const oscillator = audioContextRef.current.createOscillator()
-      const gainNode = audioContextRef.current.createGain()
+  const initializeAudio = useCallback(() => initializeAudioEngine(), [])
 
-      oscillator.type = type
-      oscillator.frequency.value = frequency
-      gainNode.gain.value = gain
+  const playTone = useCallback((
+    bus: 'ambient' | 'effects' | 'music',
+    frequency: number,
+    duration: number,
+    type: OscillatorType,
+    gain: number,
+    signal?: AbortSignal,
+  ) => {
+    if (!engine || useSoundStore.getState().isMuted || signal?.aborted) return
 
-      oscillator.connect(gainNode)
-      gainNode.connect(effectsGainRef.current)
+    const activeEngine = engine
+    const oscillator = activeEngine.context.createOscillator()
+    const envelope = activeEngine.context.createGain()
+    const now = activeEngine.context.currentTime
+    const end = now + Math.max(0.06, duration)
 
-      oscillator.start()
-      oscillator.stop(audioContextRef.current.currentTime + duration)
+    oscillator.type = type
+    oscillator.frequency.value = frequency
+    envelope.gain.setValueAtTime(0.0001, now)
+    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, gain), now + 0.035)
+    envelope.gain.exponentialRampToValueAtTime(0.0001, end)
+    oscillator.connect(envelope)
+    envelope.connect(activeEngine[bus])
+    activeEngine.oscillators.add(oscillator)
 
-      return oscillator
-    },
-    [isMuted]
-  )
-
-  const playMusicTone = useCallback(
-    (frequency: number, duration: number, type: OscillatorType = 'sine', gain = 0.15) => {
-      if (!audioContextRef.current || !musicGainRef.current || isMuted) return
-
-      const oscillator = audioContextRef.current.createOscillator()
-      const gainNode = audioContextRef.current.createGain()
-
-      oscillator.type = type
-      oscillator.frequency.value = frequency
-      gainNode.gain.value = gain
-
-      oscillator.connect(gainNode)
-      gainNode.connect(musicGainRef.current)
-
-      oscillator.start()
-      oscillator.stop(audioContextRef.current.currentTime + duration)
-
-      return oscillator
-    },
-    [isMuted]
-  )
-
-  const playSequence = useCallback(
-    (frequencies: number[], interval: number, type: OscillatorType = 'sine', gain = 0.15) => {
-      const timeouts: NodeJS.Timeout[] = []
-      frequencies.forEach((freq, i) => {
-        const timeout = setTimeout(() => {
-          // Check current mute state at execution time, not capture time
-          const { isMuted: currentMuted } = useSoundStore.getState()
-          if (!currentMuted) {
-            playAmbientTone(freq, interval * 1.5, type, gain)
-          }
-        }, i * interval)
-        timeouts.push(timeout)
-      })
-      return timeouts
-    },
-    [playAmbientTone]
-  )
-
-  const setMasterVolumeValue = useCallback(
-    (volume: number) => {
-      setMasterVolume(volume)
-      if (masterGainRef.current) {
-        masterGainRef.current.gain.linearRampToValueAtTime(volume, audioContextRef.current!.currentTime + 0.1)
+    const stopOscillator = () => {
+      try {
+        oscillator.stop()
+      } catch {
+        // The scheduled end may already have stopped this oscillator.
       }
-    },
-    [setMasterVolume]
-  )
+    }
+    signal?.addEventListener('abort', stopOscillator, { once: true })
+    oscillator.onended = () => {
+      signal?.removeEventListener('abort', stopOscillator)
+      activeEngine.oscillators.delete(oscillator)
+      oscillator.disconnect()
+      envelope.disconnect()
+    }
+    oscillator.start(now)
+    oscillator.stop(end)
+    return oscillator
+  }, [])
 
-  const setAmbientVolumeValue = useCallback(
-    (volume: number) => {
-      setAmbientVolume(volume)
-      if (ambientGainRef.current) {
-        ambientGainRef.current.gain.linearRampToValueAtTime(volume, audioContextRef.current!.currentTime + 0.1)
-      }
-    },
-    [setAmbientVolume]
-  )
+  const playAmbientTone = useCallback((frequency: number, duration: number, type: OscillatorType = 'sine', gain = 0.1, signal?: AbortSignal) => (
+    playTone('ambient', frequency, duration, type, gain, signal)
+  ), [playTone])
 
-  const setEffectsVolumeValue = useCallback(
-    (volume: number) => {
-      setEffectsVolume(volume)
-      if (effectsGainRef.current) {
-        effectsGainRef.current.gain.linearRampToValueAtTime(volume, audioContextRef.current!.currentTime + 0.1)
-      }
-    },
-    [setEffectsVolume]
-  )
+  const playEffectTone = useCallback((frequency: number, duration: number, type: OscillatorType = 'sine', gain = 0.2, signal?: AbortSignal) => (
+    playTone('effects', frequency, duration, type, gain, signal)
+  ), [playTone])
 
-  const setMusicVolumeValue = useCallback(
-    (volume: number) => {
-      setMusicVolume(volume)
-      if (musicGainRef.current) {
-        musicGainRef.current.gain.linearRampToValueAtTime(volume, audioContextRef.current!.currentTime + 0.1)
-      }
-    },
-    [setMusicVolume]
-  )
+  const playMusicTone = useCallback((frequency: number, duration: number, type: OscillatorType = 'sine', gain = 0.15, signal?: AbortSignal) => (
+    playTone('music', frequency, duration, type, gain, signal)
+  ), [playTone])
+
+  const playSequence = useCallback((
+    frequencies: number[],
+    interval: number,
+    type: OscillatorType = 'sine',
+    gain = 0.15,
+    signal?: AbortSignal,
+  ) => {
+    const timeouts = frequencies.map((frequency, index) => {
+      let timeout: NodeJS.Timeout
+      const onAbort = () => clearTimeout(timeout)
+      timeout = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort)
+        if (!signal?.aborted && !useSoundStore.getState().isMuted) {
+          playAmbientTone(frequency, interval * 1.5, type, gain, signal)
+        }
+      }, index * interval)
+      signal?.addEventListener('abort', onAbort, { once: true })
+      return timeout
+    })
+    return timeouts
+  }, [playAmbientTone])
+
+  const updateVolume = useCallback((
+    setter: (value: number) => void,
+    node: 'master' | 'ambient' | 'effects' | 'music',
+    volume: number,
+  ) => {
+    setter(volume)
+    rampGain(engine?.[node], volume)
+  }, [])
 
   const toggleMute = useCallback(() => {
-    const newMuted = !isMuted
-    setMute(newMuted)
-    if (masterGainRef.current) {
-      masterGainRef.current.gain.linearRampToValueAtTime(newMuted ? 0 : masterVolume, audioContextRef.current!.currentTime + 0.1)
-    }
-  }, [isMuted, masterVolume, setMute])
+    const nextMuted = !useSoundStore.getState().isMuted
+    setMute(nextMuted)
 
-  useEffect(() => {
-    const handleInteraction = () => {
-      initializeAudio()
-      document.removeEventListener('click', handleInteraction)
-      document.removeEventListener('keydown', handleInteraction)
-      document.removeEventListener('mousemove', handleInteraction)
-    }
-
-    document.addEventListener('click', handleInteraction, { once: true })
-    document.addEventListener('keydown', handleInteraction, { once: true })
-    document.addEventListener('mousemove', handleInteraction, { once: true })
-
-    return () => {
-      document.removeEventListener('click', handleInteraction)
-      document.removeEventListener('keydown', handleInteraction)
-      document.removeEventListener('mousemove', handleInteraction)
-
-      oscillatorsRef.current.forEach((osc) => {
-        try {
-          osc.stop()
-        } catch {}
+    if (nextMuted) {
+      rampGain(engine?.master, 0)
+    } else {
+      void initializeAudio().then(() => {
+        rampGain(engine?.master, useSoundStore.getState().masterVolume)
+      }).catch((error: unknown) => {
+        setMute(true)
+        console.warn('Audio initialization failed:', error)
       })
-      oscillatorsRef.current.clear()
-
-      if (audioContextRef.current) {
-        audioContextRef.current.close()
-        audioContextRef.current = null
-      }
-      masterGainRef.current = null
-      ambientGainRef.current = null
-      effectsGainRef.current = null
-      musicGainRef.current = null
-      initializedRef.current = false
     }
-  }, [initializeAudio])
+  }, [initializeAudio, setMute])
 
-  return {
-    isInitialized: initializedRef.current,
+  const sound = useMemo(() => ({
+    isInitialized: engine !== null,
     initializeAudio,
     playAmbientTone,
     playEffectTone,
     playMusicTone,
     playSequence,
-    setMasterVolume: setMasterVolumeValue,
-    setAmbientVolume: setAmbientVolumeValue,
-    setEffectsVolume: setEffectsVolumeValue,
-    setMusicVolume: setMusicVolumeValue,
+    setMasterVolume: (volume: number) => updateVolume(setMasterVolume, 'master', volume),
+    setAmbientVolume: (volume: number) => updateVolume(setAmbientVolume, 'ambient', volume),
+    setEffectsVolume: (volume: number) => updateVolume(setEffectsVolume, 'effects', volume),
+    setMusicVolume: (volume: number) => updateVolume(setMusicVolume, 'music', volume),
     toggleMute,
     isMuted,
     masterVolume,
     ambientVolume,
     effectsVolume,
     musicVolume,
-  }
+  }), [
+    ambientVolume,
+    effectsVolume,
+    initializeAudio,
+    isMuted,
+    masterVolume,
+    musicVolume,
+    playAmbientTone,
+    playEffectTone,
+    playMusicTone,
+    playSequence,
+    setAmbientVolume,
+    setEffectsVolume,
+    setMasterVolume,
+    setMusicVolume,
+    toggleMute,
+    updateVolume,
+  ])
+
+  return sound
+}
+
+const sceneSequences: Record<string, number[]> = {
+  opening: [65.41, 82.41, 98, 130.81],
+  hero: [110, 146.83, 164.81, 220],
+  genesis: [130.81, 174.61, 196, 261.63],
+  oracle: [73.42, 98, 123.47, 146.83],
+  afterimage: [87.31, 116.54, 138.59, 174.61],
+  finale: [146.83, 196, 220, 293.66],
 }
 
 export function useSceneSound(sceneId: string) {
-  const sound = useSoundManager()
+  const { isInitialized, isMuted, playSequence } = useSoundManager()
 
   useEffect(() => {
-    if (!sound.isInitialized) return
+    if (!isInitialized || isMuted) return
 
-    const playSceneAmbient = (): NodeJS.Timeout[] => {
-      switch (sceneId) {
-        case 'opening':
-          return sound.playSequence([65.41, 82.41, 98.00, 130.81], 2000, 'sine', 0.05)
-        case 'hero':
-          return sound.playSequence([110.00, 146.83, 164.81, 220.00], 3000, 'sine', 0.04)
-        case 'genesis':
-          return sound.playSequence([130.81, 174.61, 196.00, 261.63], 2500, 'triangle', 0.06)
-        case 'oracle':
-          return sound.playSequence([73.42, 98.00, 123.47, 146.83], 4000, 'sine', 0.05)
-        case 'afterimage':
-          return sound.playSequence([87.31, 116.54, 138.59, 174.61], 3500, 'sine', 0.05)
-        case 'finale':
-          return sound.playSequence([146.83, 196.00, 220.00, 293.66], 2000, 'triangle', 0.07)
-        default:
-          return []
-      }
+    const controller = new AbortController()
+    const playSceneAmbient = () => {
+      playSequence(
+        sceneSequences[sceneId] ?? [],
+        2000,
+        sceneId === 'genesis' || sceneId === 'finale' ? 'triangle' : 'sine',
+        0.05,
+        controller.signal,
+      )
     }
 
-    const sequenceTimeouts = playSceneAmbient()
-    const interval = setInterval(() => {
-      sequenceTimeouts.push(...playSceneAmbient())
-    }, 15000)
+    playSceneAmbient()
+    const interval = setInterval(playSceneAmbient, 15_000)
 
     return () => {
+      controller.abort()
       clearInterval(interval)
-      sequenceTimeouts.forEach((timeout) => clearTimeout(timeout))
     }
-  }, [sceneId, sound])
+  }, [sceneId, isInitialized, isMuted, playSequence])
 
-  return sound
+  return { isInitialized, isMuted }
 }

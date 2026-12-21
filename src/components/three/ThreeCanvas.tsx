@@ -1,15 +1,13 @@
 'use client'
 
-import { Canvas, extend, useThree } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { EffectComposer, Bloom } from '@react-three/postprocessing'
-import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
+import React, { useState, useEffect, useRef, Suspense } from 'react'
 import { useScrollStore } from '@/store'
+import { SceneProvider } from '@/components/three/SceneContext'
 
-extend({
-  EffectComposer,
-  Bloom,
-})
+export { SceneProvider, useSceneContext } from '@/components/three/SceneContext'
 
 interface ThreeCanvasProps {
   children: React.ReactNode
@@ -138,46 +136,8 @@ export function ThreeCanvas({ children, sceneConfig, className }: ThreeCanvasPro
   )
 }
 
-interface SceneContextValue {
-  isActive: boolean
-  sceneId: string
-}
-
-const SceneContext = React.createContext<SceneContextValue | null>(null)
-
-export function useSceneContext() {
-  const context = React.useContext(SceneContext)
-  if (!context) {
-    throw new Error('useSceneContext must be used within a SceneProvider')
-  }
-  return context
-}
-
 export function useSceneProgress() {
-  const { progress, sceneProgress } = useScrollStore()
+  const progress = useScrollStore((state) => state.progress)
+  const sceneProgress = useScrollStore((state) => state.sceneProgress)
   return { progress, sceneProgress, globalProgress: progress }
-}
-
-interface SceneProviderProps {
-  children: React.ReactNode
-  sceneId: string
-}
-
-export function SceneProvider({ children, sceneId }: SceneProviderProps) {
-  const { currentScene } = useScrollStore()
-  const isActive = currentScene === sceneId
-
-  const sceneContext = useMemo<SceneContextValue>(
-    () => ({
-      isActive,
-      sceneId,
-    }),
-    [isActive, sceneId]
-  )
-
-  return (
-    <SceneContext.Provider value={sceneContext}>
-      <group visible={isActive}>{children}</group>
-    </SceneContext.Provider>
-  )
 }

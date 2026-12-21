@@ -5,21 +5,18 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { gsap } from 'gsap'
-import { useSceneContext, useSceneProgress } from '@/components/three/ThreeCanvas'
+import { useSceneContext } from '@/components/three/SceneContext'
 import { useCustomCursor } from '@/hooks/useCustomCursor'
-import { useSoundManager } from '@/hooks/useSoundManager'
 
 export function OpeningScene() {
   const { isActive } = useSceneContext()
-  const { progress } = useSceneProgress()
   const { targetX, targetY } = useCustomCursor()
-  const sound = useSoundManager()
 
   const orbRef = useRef<THREE.Group>(null)
   const particlesRef = useRef<THREE.Points>(null)
   const lightRef = useRef<THREE.PointLight>(null)
   const textRef = useRef<HTMLDivElement>(null)
-  const animationRef = useRef<gsap.core.Timeline>()
+  const animationRef = useRef<gsap.core.Timeline | undefined>(undefined)
   const hasAnimatedRef = useRef(false)
 
   const orbGeometry = useMemo(() => new THREE.SphereGeometry(0.95, 64, 64), [])
@@ -140,9 +137,8 @@ export function OpeningScene() {
           '-=2'
         )
 
-      sound.playSequence([65.41, 82.41, 98.00, 130.81], 800, 'sine', 0.1)
     }
-  }, [isActive, sound, orbMaterial, particleMaterial])
+  }, [isActive, orbMaterial, particleMaterial])
 
   useFrame((state, delta) => {
     if (!isActive) return
@@ -202,7 +198,7 @@ export function OpeningScene() {
     const textEl = textRef.current
     if (!textEl) return
 
-    if (isActive && progress > 0.04) {
+    if (isActive) {
       gsap.to(textEl, {
         opacity: 1,
         y: 0,
@@ -212,7 +208,7 @@ export function OpeningScene() {
     } else {
       gsap.set(textEl, { opacity: 0, y: 40 })
     }
-  }, [isActive, progress])
+  }, [isActive])
 
   return (
     <>
@@ -271,7 +267,7 @@ export function OpeningScene() {
         <div
           className="font-sans text-micro text-gold text-center pointer-events-none opacity-50"
           style={{
-            opacity: progress > 0.5 ? 0.5 : 0,
+            opacity: isActive ? 0.5 : 0,
             transform: 'translateY(20px)',
             transition: 'opacity 1s ease, transform 1s ease',
           }}

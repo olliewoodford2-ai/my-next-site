@@ -5,21 +5,19 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { gsap } from 'gsap'
-import { useSceneContext, useSceneProgress } from '@/components/three/ThreeCanvas'
+import { useSceneContext } from '@/components/three/SceneContext'
 import { useCustomCursor } from '@/hooks/useCustomCursor'
-import { useSoundManager } from '@/hooks/useSoundManager'
+import { useScrollStore } from '@/store'
 
 export function FinaleScene() {
   const { isActive } = useSceneContext()
-  const { progress } = useSceneProgress()
   const { targetX, targetY } = useCustomCursor()
-  const sound = useSoundManager()
 
   const structureRef = useRef<THREE.Group>(null)
   const particlesRef = useRef<THREE.Points>(null)
   const goldenParticlesRef = useRef<THREE.Points>(null)
-  const cameraRef = useRef<THREE.Camera>()
-  const animationRef = useRef<gsap.core.Timeline>()
+  const cameraRef = useRef<THREE.Camera | undefined>(undefined)
+  const animationRef = useRef<gsap.core.Timeline | undefined>(undefined)
   const hasAnimatedRef = useRef(false)
   const isFracturingRef = useRef(false)
 
@@ -230,17 +228,16 @@ export function FinaleScene() {
           duration: 1,
           onComplete: () => {
             isFracturingRef.current = true
-            sound.playSequence([146.83, 196.00, 220.00, 293.66], 500, 'triangle', 0.15)
           }
         })
 
-      sound.playSequence([146.83, 196.00, 220.00, 293.66], 1000, 'triangle', 0.1)
     }
-  }, [isActive, sound, particleMaterial])
+  }, [isActive, particleMaterial])
 
   useFrame((state, delta) => {
     if (!isActive) return
 
+    const progress = useScrollStore.getState().progress
     const time = state.clock.getElapsedTime()
     const fracturing = isFracturingRef.current
 
